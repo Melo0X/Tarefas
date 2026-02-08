@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Estrutura Operacional MEMO — Áreas, Prioridades e Pendências</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=Outfit:wght@300;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #FFFFFF;
+      --bg-alt: #F5F5F5;
+      --text: #1A1A1A;
+      --text-muted: #666666;
+      --border: #E5E5E5;
+      --accent-blue: #00B4D8;
+      --accent-orange: #FF8C42;
+      --accent-yellow: #C9A227;
+      --accent-green: #2F855A;
+      --gradient-brand: linear-gradient(135deg, var(--accent-blue) 0%, var(--accent-orange) 50%, var(--accent-yellow) 100%);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+    .presentation {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      position: relative;
+    }
+    .slide {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      display: none;
+      flex-direction: column;
+      justify-content: flex-start;
+      align-items: center;
+      padding: 40px 24px 100px;
+      background: var(--bg);
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .slide.active { display: flex; }
+    .slide-content {
+      max-width: 1000px;
+      width: 100%;
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+    h1 {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 700;
+      font-size: clamp(2rem, 6vw, 3.5rem);
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      margin-bottom: 16px;
+    }
+    h2 {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 600;
+      font-size: clamp(1.5rem, 5vw, 2.5rem);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      margin-bottom: 20px;
+    }
+    h3 {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 500;
+      font-size: clamp(1rem, 3vw, 1.25rem);
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+    p {
+      font-size: clamp(1rem, 2.5vw, 1.15rem);
+      line-height: 1.7;
+      color: var(--text-muted);
+    }
+    .section-label {
+      font-size: clamp(0.7rem, 2vw, 0.85rem);
+      text-transform: uppercase;
+      letter-spacing: 0.2em;
+      color: var(--accent-blue);
+      margin-bottom: 12px;
+    }
+    .feature-list {
+      list-style: none;
+      margin-top: 24px;
+    }
+    .feature-list li {
+      padding: 12px 0;
+      padding-left: 28px;
+      position: relative;
+      font-size: clamp(0.95rem, 2.5vw, 1.1rem);
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+    }
+    .feature-list li:last-child { border-bottom: none; }
+    .feature-list li::before {
+      content: '→';
+      position: absolute;
+      left: 0;
+      color: var(--accent-blue);
+    }
+    .comparison-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 24px;
+      font-size: clamp(0.8rem, 2.5vw, 0.95rem);
+    }
+    .comparison-table th,
+    .comparison-table td {
+      padding: 14px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    .comparison-table th {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 600;
+      color: var(--text);
+      font-size: clamp(0.75rem, 2vw, 0.9rem);
+      background: var(--bg-alt);
+    }
+    .comparison-table th:first-child { border-radius: 8px 0 0 0; }
+    .comparison-table th:last-child {
+      border-radius: 0 8px 0 0;
+      background: linear-gradient(135deg, rgba(0, 180, 216, 0.15) 0%, rgba(255, 140, 66, 0.15) 100%);
+      color: var(--accent-blue);
+    }
+    .comparison-table .dim { color: var(--text-muted); }
+    .comparison-table .highlight { color: var(--accent-blue); font-weight: 500; }
+    .comparison-table tr:last-child td { border-bottom: none; }
+    .priority-critica { color: #E53E3E; font-weight: 600; }
+    .priority-alta { color: var(--accent-yellow); font-weight: 600; }
+    .priority-media { color: var(--accent-green); font-weight: 600; }
+    .emphasis-box {
+      padding: 24px;
+      background: linear-gradient(135deg, rgba(0, 180, 216, 0.06) 0%, rgba(255, 140, 66, 0.06) 100%);
+      border-left: 3px solid var(--accent-blue);
+      border-radius: 0 12px 12px 0;
+      margin-top: 24px;
+    }
+    .emphasis-box p {
+      font-size: clamp(1rem, 2.5vw, 1.1rem);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .slide-cover {
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .slide-cover::before {
+      content: '';
+      position: absolute;
+      width: 500px;
+      height: 500px;
+      background: radial-gradient(circle, rgba(0, 180, 216, 0.12) 0%, transparent 70%);
+      top: -150px;
+      right: -150px;
+      pointer-events: none;
+    }
+    .slide-cover::after {
+      content: '';
+      position: absolute;
+      width: 400px;
+      height: 400px;
+      background: radial-gradient(circle, rgba(255, 140, 66, 0.08) 0%, transparent 70%);
+      bottom: -100px;
+      left: -100px;
+      pointer-events: none;
+    }
+    .logo-container {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 24px;
+    }
+    .logo-text {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 800;
+      font-size: clamp(3.5rem, 12vw, 6rem);
+      letter-spacing: -0.04em;
+      line-height: 1;
+    }
+    .logo-subtext {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 300;
+      font-size: clamp(1.2rem, 4vw, 2rem);
+      letter-spacing: 0.2em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .cover-divider {
+      width: 80px;
+      height: 3px;
+      background: var(--gradient-brand);
+      margin: 32px 0;
+    }
+    .cover-info {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .cover-info span {
+      font-size: clamp(0.85rem, 2vw, 1rem);
+      color: var(--text-muted);
+      letter-spacing: 0.05em;
+    }
+    .cover-info strong { color: var(--text); font-weight: 500; }
+    .area-status {
+      font-size: clamp(0.9rem, 2.2vw, 1rem);
+      color: var(--text-muted);
+      margin-bottom: 16px;
+    }
+    .phrase-final {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 600;
+      font-size: clamp(1.1rem, 3vw, 1.3rem);
+      color: var(--text);
+      margin-top: 28px;
+    }
+    .nav {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 12px 20px;
+      background: rgba(255, 255, 255, 0.95);
+      border: 1px solid var(--border);
+      border-radius: 100px;
+      backdrop-filter: blur(10px);
+      z-index: 1000;
+    }
+    .nav-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      font-size: 1.1rem;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .nav-btn:hover, .nav-btn:active { background: var(--bg-alt); }
+    .nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+    .nav-progress {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 500;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      min-width: 50px;
+      text-align: center;
+    }
+    .progress-bar {
+      width: 80px;
+      height: 3px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+      display: none;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--gradient-brand);
+      transition: width 0.3s ease;
+    }
+    @media (min-width: 768px) {
+      .slide {
+        padding: 60px 60px 100px;
+        justify-content: center;
+        overflow-y: auto;
+      }
+      .progress-bar { display: block; }
+      .nav { padding: 14px 28px; gap: 20px; }
+      .nav-btn { width: 44px; height: 44px; }
+      .progress-bar { width: 100px; }
+    }
+    @media (min-width: 1024px) {
+      .slide { padding: 60px 100px 100px; }
+      .slide-content { max-width: 1100px; }
+    }
+    @media (hover: none) {
+      .nav-btn:hover { background: transparent; }
+      .nav-btn:active { background: var(--bg-alt); }
+    }
+  </style>
+</head>
+<body>
+  <div class="presentation">
+    <!-- SLIDE 1 — CAPA -->
+    <section class="slide slide-cover active" data-slide="1">
+      <div class="slide-content">
+        <div class="logo-container">
+          <div class="logo-text">MEMO</div>
+          <div class="logo-subtext">Estrutura Operacional</div>
+          <div class="cover-divider"></div>
+          <h1>Estrutura Operacional MEMO</h1>
+          <h2 style="font-size: clamp(1.1rem, 3vw, 1.4rem); font-weight: 400; color: var(--text-muted); margin-bottom: 8px;">Áreas, Prioridades e Pendências</h2>
+          <div class="cover-info">
+            <span><strong>Reunião de Sócios</strong> — 08/02/2026</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2 — VISÃO MACRO -->
+    <section class="slide" data-slide="2">
+      <div class="slide-content">
+        <div class="section-label">Visão Geral</div>
+        <h1>Visão Geral do Negócio — Status por Área</h1>
+        <table class="comparison-table">
+          <thead>
+            <tr>
+              <th>Área</th>
+              <th>Status Atual</th>
+              <th>Prioridade</th>
+              <th>Observação</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>Estratégia / Modelo</td><td class="dim">Em aberto</td><td class="priority-critica">🔴 CRÍTICA</td><td class="dim">Trava decisões do negócio</td></tr>
+            <tr><td>Financeiro</td><td class="dim">Em andamento</td><td class="priority-alta">🟡 ALTA</td><td class="dim">Importação e caixa controlados</td></tr>
+            <tr><td>Comercial (Pontos)</td><td class="dim">Em andamento</td><td class="priority-critica">🔴 CRÍTICA</td><td class="dim">Ponto define viabilidade</td></tr>
+            <tr><td>Marketing / Marca</td><td class="dim">Travado</td><td class="priority-critica">🔴 CRÍTICA</td><td class="dim">Base para shopping e arquiteto</td></tr>
+            <tr><td>Sistema / Tecnologia</td><td class="dim">Piloto</td><td class="priority-alta">🟡 ALTA</td><td class="dim">Diferencial competitivo</td></tr>
+            <tr><td>Arquitetura / Kiosk</td><td class="dim">Orçamento parcial</td><td class="priority-media">🟡 MÉDIA</td><td class="dim">Depende de marketing e modelo</td></tr>
+            <tr><td>Jurídico / Estrutura</td><td class="dim">Não iniciado</td><td class="priority-media">🟢 MÉDIA</td><td class="dim">Importante, mas não trava abertura</td></tr>
+          </tbody>
+        </table>
+        <div class="emphasis-box">
+          <p>Prioridade indica o que destrava o restante do negócio.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3 — CRITÉRIO DE PRIORIZAÇÃO -->
+    <section class="slide" data-slide="3">
+      <div class="slide-content">
+        <div class="section-label">Priorização</div>
+        <h1>Como estamos priorizando</h1>
+        <ul class="feature-list">
+          <li>O que trava outras áreas é prioridade máxima</li>
+          <li>Modelo vem antes de ponto</li>
+          <li>Marketing vem antes de arquitetura</li>
+          <li>Sistema vem antes de escala</li>
+          <li>Jurídico vem após definição do modelo</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- SLIDE 4 — ESTRATÉGIA & MODELO -->
+    <section class="slide" data-slide="4">
+      <div class="slide-content">
+        <div class="section-label">Área</div>
+        <h1>Estratégia & Modelo de Negócio</h1>
+        <div class="area-status">Status: Em aberto · Prioridade: <span class="priority-critica">🔴 CRÍTICA</span></div>
+        <p style="margin-bottom: 8px;"><strong>Pendências:</strong></p>
+        <ul class="feature-list">
+          <li>Definir modelo principal: Kiosk Experience · Kiosk + Vending · Vending 100%</li>
+          <li>Definir papel da segunda máquina</li>
+          <li>Avaliar possibilidade de licenciamento</li>
+          <li>Definir foco estratégico: Marca premium · Escala rápida · Modelo híbrido</li>
+        </ul>
+        <div class="emphasis-box">
+          <p>Impacta diretamente: <strong>Comercial, Marketing, Arquitetura, Budget</strong></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5 — MARKETING & MARCA (trava Comercial e Arquitetura) -->
+    <section class="slide" data-slide="5">
+      <div class="slide-content">
+        <div class="section-label">Área</div>
+        <h1>Marketing & Marca</h1>
+        <div class="area-status">Status: Travado · Prioridade: <span class="priority-critica">🔴 CRÍTICA</span></div>
+        <p style="margin-bottom: 8px;"><strong>Pendências:</strong></p>
+        <ul class="feature-list">
+          <li>Avaliar agência atual: O que foi contratado? O que foi entregue?</li>
+          <li>Decidir: Manter · Trocar · Internalizar</li>
+          <li>Refinar identidade visual: Cores finais · Tipografia · Linguagem visual</li>
+          <li>Criar briefing definitivo da plotagem da máquina</li>
+          <li>Definir plano de lançamento: Pré-abertura · Abertura · Pós-lançamento</li>
+        </ul>
+        <div class="emphasis-box">
+          <p>Marketing é base para arquiteto, shopping e máquina.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6 — COMERCIAL -->
+    <section class="slide" data-slide="6">
+      <div class="slide-content">
+        <div class="section-label">Área</div>
+        <h1>Comercial (Shoppings & Pontos)</h1>
+        <div class="area-status">Status: Em andamento · Prioridade: <span class="priority-critica">🔴 CRÍTICA</span></div>
+        <p style="margin-bottom: 8px;"><strong>Pendências:</strong></p>
+        <ul class="feature-list">
+          <li>Consolidar planilha com todos os shoppings contactados</li>
+          <li>Follow-up estruturado com os 6 shoppings já visitados</li>
+          <li>Comparar: Aluguel · Metragem · Localização · Exigências</li>
+          <li>Negociar: Exclusividade de categoria · Carência · Flexibilidade contratual</li>
+          <li>Criar ranking de pontos (A / B / C)</li>
+        </ul>
+        <div class="emphasis-box">
+          <p>Dependências: <strong>Modelo de negócio definido · Posicionamento da marca claro</strong></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 7 — FINANCEIRO -->
+    <section class="slide" data-slide="7">
+      <div class="slide-content">
+        <div class="section-label">Área</div>
+        <h1>Financeiro</h1>
+        <div class="area-status">Status: Em andamento · Prioridade: <span class="priority-alta">🟡 ALTA</span></div>
+        <p style="margin-bottom: 8px;"><strong>Pendências:</strong></p>
+        <ul class="feature-list">
+          <li>Planejar próximo pagamento da importação</li>
+          <li>Simular fluxo de caixa até abertura</li>
+          <li>Definir limite de investimento em marketing</li>
+          <li>Definir limite de investimento em arquitetura</li>
+          <li>Acompanhar empréstimo (juros, prazo, quitação)</li>
+          <li>Interface mensal com contabilidade</li>
+        </ul>
+        <div class="emphasis-box">
+          <p>Todas as decisões devem respeitar o budget máximo de <strong>R$ 250.000</strong>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 8 — SISTEMA / TECNOLOGIA -->
+    <section class="slide" data-slide="8">
+      <div class="slide-content">
+        <div class="section-label">Área</div>
+        <h1>Sistema / Tecnologia</h1>
+        <div class="area-status">Status: Piloto · Prioridade: <span class="priority-alta">🟡 ALTA</span></div>
+        <p style="margin-bottom: 8px;"><strong>Pendências:</strong></p>
+        <ul class="feature-list">
+          <li>Definir escopo do sistema de QR Code</li>
+          <li>Definir se será MVP simples ou sistema proprietário</li>
+          <li>Definir relação com desenvolvedor: Valor · Prazo · Manutenção</li>
+          <li>Garantir que os dados pertençam à MEMO</li>
+          <li>Pensar integração futura com CRM</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- SLIDE 9 — ARQUITETURA / KIOSK -->
+    <section class="slide" data-slide="9">
+      <div class="slide-content">
+        <div class="section-label">Área</div>
+        <h1>Arquitetura / Kiosk</h1>
+        <div class="area-status">Status: Orçamento parcial · Prioridade: <span class="priority-media">🟡 MÉDIA</span></div>
+        <p style="margin-bottom: 8px;"><strong>Pendências:</strong></p>
+        <ul class="feature-list">
+          <li>Receber proposta do 2º arquiteto</li>
+          <li>Comparar custo, prazo e experiência</li>
+          <li>Ajustar projeto ao: Modelo de negócio · Identidade visual · Budget</li>
+          <li>Definir layout final após escolha do ponto</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- SLIDE 10 — JURÍDICO -->
+    <section class="slide" data-slide="10">
+      <div class="slide-content">
+        <div class="section-label">Área</div>
+        <h1>Jurídico / Estrutura</h1>
+        <div class="area-status">Status: Não iniciado · Prioridade: <span class="priority-media">🟢 MÉDIA</span></div>
+        <p style="margin-bottom: 8px;"><strong>Pendências:</strong></p>
+        <ul class="feature-list">
+          <li>Contrato social / acordo de sócios</li>
+          <li>Definição formal de papéis</li>
+          <li>Registro da marca (INPI)</li>
+          <li>Contratos com: Shopping · Agência · Desenvolvedor</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- SLIDE 11 — PRÓXIMO PASSO + REGRAS DE OURO -->
+    <section class="slide" data-slide="11">
+      <div class="slide-content">
+        <div class="section-label">Reunião</div>
+        <h1>Próximo Passo</h1>
+        <ul class="feature-list">
+          <li>Validar áreas e prioridades</li>
+          <li>Ajustar pendências se necessário</li>
+          <li>Definir 1 responsável por área</li>
+          <li>Estabelecer entregas e prazos</li>
+        </ul>
+        <h2 style="margin-top: 32px; margin-bottom: 12px;">Regras de Ouro</h2>
+        <table class="comparison-table">
+          <thead>
+            <tr><th>Regra</th><th>Descrição</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Dono da tarefa = responsável</strong></td><td class="dim">Se é sua área, você resolve. Não espera os outros.</td></tr>
+            <tr><td><strong>Travou = pede ajuda</strong></td><td class="dim">Não deixa passar 1 semana travado sem falar.</td></tr>
+            <tr><td><strong>Prazo é prazo</strong></td><td class="dim">Combinou, entrega. Se não vai dar, avisa ANTES.</td></tr>
+            <tr><td><strong>Decisão grande = todos</strong></td><td class="dim">Gasto acima de R$ 5k ou mudança estratégica = decisão conjunta.</td></tr>
+          </tbody>
+        </table>
+        <p class="phrase-final">Área sem dono vira gargalo.</p>
+      </div>
+    </section>
+  </div>
+
+  <div class="nav">
+    <button type="button" class="nav-btn" id="prevBtn" aria-label="Anterior">←</button>
+    <span class="nav-progress" id="slideCounter">1 / 11</span>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    <button type="button" class="nav-btn" id="nextBtn" aria-label="Próximo">→</button>
+  </div>
+
+  <script>
+    let currentSlide = 1;
+    const totalSlides = 11;
+
+    function showSlide(n) {
+      const slides = document.querySelectorAll('.slide');
+      currentSlide = Math.max(1, Math.min(n, totalSlides));
+
+      slides.forEach(slide => {
+        slide.classList.remove('active');
+        const content = slide.querySelector('.slide-content');
+        if (content) {
+          content.style.opacity = '0';
+          content.style.transform = 'translateY(30px)';
+        }
+      });
+
+      const targetSlide = document.querySelector(`[data-slide="${currentSlide}"]`);
+      if (targetSlide) {
+        targetSlide.classList.add('active');
+        const content = targetSlide.querySelector('.slide-content');
+        if (content) {
+          void content.offsetWidth;
+          setTimeout(() => {
+            content.style.opacity = '1';
+            content.style.transform = 'translateY(0)';
+          }, 50);
+        }
+      }
+
+      document.getElementById('slideCounter').textContent = `${currentSlide} / ${totalSlides}`;
+      document.getElementById('progressFill').style.width = `${(currentSlide / totalSlides) * 100}%`;
+      document.getElementById('prevBtn').disabled = currentSlide === 1;
+      document.getElementById('nextBtn').disabled = currentSlide === totalSlides;
+    }
+
+    document.getElementById('prevBtn').addEventListener('click', () => { showSlide(currentSlide - 1); });
+    document.getElementById('nextBtn').addEventListener('click', () => { showSlide(currentSlide + 1); });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); showSlide(currentSlide + 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); showSlide(currentSlide - 1); }
+    });
+
+    let touchStartX = 0, touchEndX = 0;
+    document.addEventListener('touchstart', (e) => { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
+    document.addEventListener('touchend', (e) => {
+      touchEndX = e.changedTouches[0].screenX;
+      const diff = touchStartX - touchEndX;
+      if (Math.abs(diff) > 50) diff > 0 ? showSlide(currentSlide + 1) : showSlide(currentSlide - 1);
+    }, { passive: true });
+
+    showSlide(1);
+  </script>
+</body>
+</html>
